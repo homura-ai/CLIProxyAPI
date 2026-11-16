@@ -53,6 +53,9 @@ func prepareOAuthFileMetadata(metadata map[string]any, strict bool) ([]string, e
 	if err := coreauth.ValidateAuthWeight(&coreauth.Auth{Metadata: metadata}); err != nil {
 		return nil, err
 	}
+	if err := coreauth.ValidateAuthModelPriority(&coreauth.Auth{Metadata: metadata}); err != nil {
+		return nil, err
+	}
 	if strict {
 		if _, errAliases := DecodeOAuthModelAliases(metadata["model_aliases"]); errAliases != nil {
 			return nil, errAliases

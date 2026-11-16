@@ -40,7 +40,9 @@ func (a SessionBindingAdvice) Finish(metadata map[string]any, outcome SessionBin
 // SessionBindingRequest describes a native binding decision after hard exclusions
 // and before priority fallback. PreserveBinding covers warm hits and transient
 // failover that must not replace the existing binding.
+// Model only resolves candidate priorities and is not sent to the advisor.
 type SessionBindingRequest struct {
+	Model           string
 	Candidates      []*Auth
 	Metadata        map[string]any
 	PreserveBinding bool
@@ -62,7 +64,7 @@ func AdviseSessionBinding(ctx context.Context, advisor PluginSessionBindingAdvis
 		isAntigravityKeepaliveMarked(request.Metadata) || !advisor.HasSessionBindingAdvisor() {
 		return advice, nil
 	}
-	candidates := sessionBindingAdvisorCandidates(request.Candidates)
+	candidates := sessionBindingAdvisorCandidates(ctx, request.Candidates, request.Model)
 	if len(candidates) <= 1 {
 		return advice, nil
 	}
@@ -134,7 +136,7 @@ func detachAdvisorCallbackContext(parent context.Context) context.Context {
 	return advisorDetachedContext{parent: parent}
 }
 
-func sessionBindingAdvisorCandidates(auths []*Auth) []pluginapi.SchedulerAuthCandidate {
+func sessionBindingAdvisorCandidates(ctx context.Context, auths []*Auth, model string) []pluginapi.SchedulerAuthCandidate {
 	if len(auths) == 0 {
 		return nil
 	}
@@ -154,7 +156,7 @@ func sessionBindingAdvisorCandidates(auths []*Auth) []pluginapi.SchedulerAuthCan
 		out = append(out, pluginapi.SchedulerAuthCandidate{
 			ID:       id,
 			Provider: provider,
-			Priority: authPriority(auth),
+			Priority: authPriorityForRequest(ctx, auth, model),
 		})
 	}
 	if len(out) == 0 {
