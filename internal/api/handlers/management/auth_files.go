@@ -425,8 +425,8 @@ func (h *Handler) listAuthFilesFromDisk(c *gin.Context, pagination authFilesPagi
 		// Read file to get type field
 		full := filepath.Join(h.cfg.AuthDir, name)
 		if data, errRead := os.ReadFile(full); errRead == nil {
-			var fieldBuf [9]ojson.Result
-			fields := ojson.GetManyBytesNoCopy(fieldBuf[:0], data, "type", "email", "project_id", "priority", coreauth.AttributeWeight, "note", "websockets", "organization_type", "rate_limit_tier")
+			var fieldBuf [10]ojson.Result
+			fields := ojson.GetManyBytesNoCopy(fieldBuf[:0], data, "type", "email", "project_id", "priority", coreauth.AttributeWeight, "note", "websockets", "organization_type", "rate_limit_tier", coreauth.MetadataModelPriority)
 			typeValue := strings.Clone(fields[0].String())
 			emailValue := strings.Clone(fields[1].String())
 			fileData["type"] = typeValue
@@ -442,6 +442,11 @@ func (h *Handler) listAuthFilesFromDisk(c *gin.Context, pagination authFilesPagi
 					if parsed, errAtoi := strconv.Atoi(strings.TrimSpace(pv.String())); errAtoi == nil {
 						fileData["priority"] = parsed
 					}
+				}
+			}
+			if modelPriority := fields[9]; isV8 && modelPriority.Exists() {
+				if priorities, errPriority := coreauth.ParseModelPriority(modelPriority.Value()); errPriority == nil {
+					fileData[coreauth.MetadataModelPriority] = priorities
 				}
 			}
 			if wv := fields[4]; wv.Exists() {
@@ -801,6 +806,13 @@ func (h *Handler) buildAuthFileEntryLocked(auth *coreauth.Auth, quota authFileQu
 				if parsed, err := strconv.Atoi(strings.TrimSpace(v)); err == nil {
 					entry["priority"] = parsed
 				}
+			}
+		}
+	}
+	if quota.v8 {
+		if raw, exists := auth.Metadata[coreauth.MetadataModelPriority]; exists {
+			if priorities, errPriority := coreauth.ParseModelPriority(raw); errPriority == nil {
+				entry[coreauth.MetadataModelPriority] = priorities
 			}
 		}
 	}
