@@ -275,14 +275,14 @@ func TestSchedulerSafeAttributesExcludesConfiguredAccountID(t *testing.T) {
 		t.Fatalf("SchedulerSafeAttributes() dropped non-sensitive attributes: %#v", safe)
 	}
 
-	candidates := schedulerAuthCandidates([]*Auth{
+	candidates := schedulerAuthCandidates(t.Context(), []*Auth{
 		{
 			ID:         "claude:apikey:sched-1",
 			Provider:   "claude",
 			Status:     StatusActive,
 			Attributes: attrs,
 		},
-	})
+	}, "")
 	if len(candidates) != 1 {
 		t.Fatalf("schedulerAuthCandidates() len = %d, want 1", len(candidates))
 	}
