@@ -76,7 +76,7 @@ func (p PluginSchedulerPlan) Pick(ctx context.Context, request PluginSchedulerRe
 		candidates = slices.DeleteFunc(slices.Clone(candidates), func(a *Auth) bool { return a == nil })
 	}
 	if !p.AllPriorities {
-		candidates = highestPriorityAuths(candidates)
+		candidates = highestPriorityAuths(ctx, candidates, request.Model)
 	}
 	providerKey := strings.ToLower(strings.TrimSpace(request.Provider))
 	requestProvider := providerKey
@@ -89,7 +89,7 @@ func (p PluginSchedulerPlan) Pick(ctx context.Context, request PluginSchedulerRe
 		Model:      request.Model,
 		Stream:     request.Options.Stream,
 		Options:    schedulerOptions(request.Options),
-		Candidates: schedulerAuthCandidates(candidates),
+		Candidates: schedulerAuthCandidates(ctx, candidates, request.Model),
 	}
 	if len(req.Candidates) == 0 {
 		return decision, nil

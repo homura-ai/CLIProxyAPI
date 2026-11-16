@@ -1172,10 +1172,18 @@ func preserveFileAuthPriority(data *pluginapi.AuthData, auth *coreauth.Auth) {
 	if data.Attributes == nil {
 		data.Attributes = make(map[string]string)
 	}
-	for _, key := range []string{coreauth.AttributePath, coreauth.AttributeSource, coreauth.AttributeSourceBackend, coreauth.AttributeFilePriority} {
+	for _, key := range []string{coreauth.AttributePath, coreauth.AttributeSource, coreauth.AttributeSourceBackend, coreauth.AttributeFilePriority, coreauth.AttributeFileModelPriority} {
 		if value, ok := auth.Attributes[key]; ok {
 			data.Attributes[key] = value
 		}
+	}
+	if auth.Attributes[coreauth.AttributeFileModelPriority] == "true" {
+		if data.Metadata == nil {
+			data.Metadata = make(map[string]any)
+		}
+		data.Metadata[coreauth.MetadataModelPriority] = auth.Metadata[coreauth.MetadataModelPriority]
+	} else {
+		delete(data.Attributes, coreauth.AttributeFileModelPriority)
 	}
 	if auth.Attributes[coreauth.AttributeFilePriority] != "true" {
 		delete(data.Attributes, coreauth.AttributeFilePriority)
@@ -1214,33 +1222,22 @@ func (s *pluginTokenStorage) SetMetadata(meta map[string]any) {
 	if s == nil {
 		return
 	}
-	var raw map[string]any
-	rawChanged := false
-	ensureRaw := func() bool {
-		if raw != nil {
-			return true
+	var doc *ojson.Doc
+	for _, key := range []string{"priority", coreauth.AttributeAuthKind, coreauth.MetadataModelPriority} {
+		_, hasNow := meta[key]
+		_, hadBefore := s.meta[key]
+		if hasNow || (!hadBefore && key != coreauth.AttributeAuthKind) {
+			continue
 		}
-		if errUnmarshal := json.Unmarshal(s.rawJSON, &raw); errUnmarshal != nil || raw == nil {
-			return false
+		if doc == nil {
+			doc = ojson.NewDoc(s.rawJSON)
 		}
-		return true
-	}
-	for _, key := range []string{"priority", coreauth.AttributeAuthKind} {
-		if _, hasNow := meta[key]; !hasNow {
-			if _, hadBefore := s.meta[key]; hadBefore || key == coreauth.AttributeAuthKind {
-				if ensureRaw() {
-					if _, inRaw := raw[key]; inRaw {
-						delete(raw, key)
-						rawChanged = true
-					}
-				}
-			}
+		if doc.Get(key).Exists() {
+			_ = doc.Delete(key)
 		}
 	}
-	if rawChanged {
-		if cleaned, errMarshal := json.Marshal(raw); errMarshal == nil {
-			s.rawJSON = cleaned
-		}
+	if doc != nil {
+		s.rawJSON = doc.Bytes()
 	}
 	s.meta = cloneAnyMap(meta)
 }

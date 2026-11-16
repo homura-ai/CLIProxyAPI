@@ -105,7 +105,7 @@ func ParseCredentialFieldPatch(fields map[string]json.RawMessage) (*CredentialFi
 				}
 			}
 			switch root {
-			case "weight", "request_retry", "excluded_models", "model_aliases", coreauth.AttributeAuthKind:
+			case "weight", "request_retry", "excluded_models", "model_aliases", coreauth.AttributeAuthKind, coreauth.MetadataModelPriority:
 				return nil, fmt.Errorf("%s does not support nested fields", root)
 			}
 		}
@@ -124,6 +124,14 @@ func ParseCredentialFieldPatch(fields map[string]json.RawMessage) (*CredentialFi
 					return nil, errWeight
 				}
 				value = w
+			}
+		case coreauth.MetadataModelPriority:
+			if value != nil {
+				priorities, errPriority := coreauth.ParseModelPriority(value)
+				if errPriority != nil {
+					return nil, errPriority
+				}
+				value = priorities
 			}
 		case "request_retry":
 			if value != nil {
@@ -214,7 +222,7 @@ func (p *CredentialFieldPatch) Apply(a *coreauth.Auth) {
 	// Nested objects and arrays must not alias a reusable patch.
 	fields := coreauth.CloneMetadata(p.fields)
 	for path, value := range fields {
-		if (path == "weight" || path == "request_retry" || path == coreauth.AttributeAuthKind) && value == nil {
+		if (path == "weight" || path == "request_retry" || path == coreauth.AttributeAuthKind || path == coreauth.MetadataModelPriority) && value == nil {
 			delete(a.Metadata, path)
 			continue
 		}
@@ -251,6 +259,12 @@ func (p *CredentialFieldPatch) Apply(a *coreauth.Auth) {
 			coreauth.ApplyCustomHeadersFromMetadata(a)
 		case "priority":
 			syncAuthFilePriorityAttribute(a)
+		case coreauth.MetadataModelPriority:
+			if _, exists := a.Metadata[root]; !exists {
+				delete(a.Attributes, coreauth.AttributeFileModelPriority)
+			} else if a.Attributes[coreauth.AttributeSourceBackend] == coreauth.AuthSourceFile {
+				a.Attributes[coreauth.AttributeFileModelPriority] = "true"
+			}
 		case "weight":
 			if w, ok := a.Metadata[root].(int64); ok {
 				a.Attributes[root] = strconv.FormatInt(w, 10)
