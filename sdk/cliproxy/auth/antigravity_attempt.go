@@ -394,6 +394,15 @@ func RejectAntigravityTarget(err error) error {
 	return antigravityTargetRejectedError{error: err}
 }
 
+// A target checked after interception may be rejected before the credential is used upstream.
+func isDeferredAntigravityTargetRejection(provider string, opts cliproxyexecutor.Options, err error) bool {
+	if provider != "antigravity" || opts.RequestAfterAuthInterceptor == nil || hasUpstreamExecutionAttempt(err) {
+		return false
+	}
+	_, rejected := errors.AsType[antigravityTargetRejectedError](err)
+	return rejected
+}
+
 func antigravityResultModel(ctx context.Context, result Result) string {
 	if result.Provider != "antigravity" {
 		return ""
@@ -456,6 +465,9 @@ func isAuthBlockedByQuotaOrAuthForAntigravityRequest(ctx context.Context, auth *
 			return false
 		}
 		return isAuthBlockedByQuotaOrAuthForModelForRequest(ctx, auth, observedModel, now, clientHeaders...)
+	}
+	if target := antigravityPriorityTarget(ctx, auth, checkModel); target.target != "" && !target.deferAdmission {
+		return isAuthBlockedByQuotaOrAuthForModelForRequest(ctx, auth, target.target, now, clientHeaders...)
 	}
 	requestedModel := antigravityRequestedTargetModel(ctx, auth, routeModel, checkModel, opts, cfg)
 	if requestedModel != "" && !sameCanonicalModelKey(requestedModel, checkModel) {
