@@ -740,6 +740,8 @@ func cloneMetadataValue(value any) any {
 	switch typed := value.(type) {
 	case map[string]any:
 		return CloneMetadata(typed)
+	case map[string]int:
+		return maps.Clone(typed)
 	case []string:
 		s := make([]string, len(typed))
 		copy(s, typed)
