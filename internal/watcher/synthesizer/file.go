@@ -193,7 +193,7 @@ func synthesizeFileAuths(ctx *SynthesisContext, fullPath string, data []byte) ([
 				if errWeight := sdkauth.ApplyOAuthFileMetadata(auth, metadata, true); errWeight != nil {
 					return nil, true, fmt.Errorf("invalid plugin auth weight in %s: %w", defaultFileName, errWeight)
 				}
-				if _, inherited := auth.Attributes[coreauth.AttributeFilePriority]; inherited {
+				if auth.Attributes[coreauth.AttributeFilePriority] == "true" || auth.Attributes[coreauth.AttributeFileModelPriority] == "true" {
 					if setter, ok := auth.Storage.(interface{ SetMetadata(map[string]any) }); ok {
 						setter.SetMetadata(auth.Metadata)
 					}
@@ -321,6 +321,9 @@ func compactPluginAuths(auths []*coreauth.Auth) []*coreauth.Auth {
 			continue
 		}
 		if errWeight := coreauth.ValidateAuthWeight(auth); errWeight != nil {
+			continue
+		}
+		if errModelPriority := coreauth.ValidateAuthModelPriority(auth); errModelPriority != nil {
 			continue
 		}
 		out = append(out, auth)
